@@ -34,6 +34,10 @@ interface Estado {
   focoTotalMs: number
   disciplinaId: string
   topicoId: string
+  /** quando o usuário pausou (o tempo pausado é contado à parte e nunca entra no estudo) */
+  pausadoEm: number | null
+  /** soma das pausas já encerradas nesta sessão */
+  pausasMs: number
 }
 
 const CHAVE_ESTADO = 'estudar:estado:v1'
@@ -52,6 +56,8 @@ const ESTADO_INICIAL: Estado = {
   focoTotalMs: 0,
   disciplinaId: '',
   topicoId: '',
+  pausadoEm: null,
+  pausasMs: 0,
 }
 
 function ler<T>(chave: string, padrao: T): T {
@@ -195,9 +201,9 @@ function useMotorCronometro() {
   const alvoTimerMs = estado.alvoTimerMin * 60_000
   const duracaoFaseMs = (estado.fase === 'foco' ? config.foco : estado.fase === 'pausa' ? config.pausa : config.pausaLonga) * 60_000
 
-  // relógio: atualiza a tela enquanto roda
+  // relógio: atualiza a tela enquanto roda (ou enquanto conta a pausa)
   useEffect(() => {
-    if (!estado.rodando) return
+    if (!estado.rodando && !estado.pausadoEm) return
     const id = window.setInterval(() => setAgora(Date.now()), 250)
     const aoVoltar = () => setAgora(Date.now())
     document.addEventListener('visibilitychange', aoVoltar)
@@ -205,7 +211,7 @@ function useMotorCronometro() {
       window.clearInterval(id)
       document.removeEventListener('visibilitychange', aoVoltar)
     }
-  }, [estado.rodando])
+  }, [estado.rodando, estado.pausadoEm])
 
   // fim do timer / fim de fase do pomodoro
   useEffect(() => {
@@ -235,8 +241,17 @@ function useMotorCronometro() {
     }
   }, [decorrido, estado.rodando, estado.modo, estado.fase, estado.alvoTimerMin, alvoTimerMs, duracaoFaseMs, config.ciclos, setEstado, avisar])
 
-  // título da aba mostra o tempo enquanto roda
+  /** há quanto tempo está pausado agora, e o total de pausas da sessão (nada disso conta como estudo) */
+  const pausadoMs = estado.pausadoEm && !estado.rodando ? Math.max(0, agora - estado.pausadoEm) : 0
+  const pausasTotalMs = (estado.pausasMs ?? 0) + pausadoMs
+
+  // título da aba mostra o tempo enquanto roda (pausado, o tempo da pausa)
   useEffect(() => {
+    if (!estado.rodando && pausadoMs > 0) {
+      const s = Math.floor(pausadoMs / 1000)
+      document.title = `Pausado ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} · Aprovi`
+      return
+    }
     if (!estado.rodando) {
       document.title = 'Aprovi'
       return
@@ -245,7 +260,7 @@ function useMotorCronometro() {
     const s = Math.max(0, Math.round(ms / 1000))
     const texto = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
     document.title = `${texto} · Aprovi`
-  }, [decorrido, estado.rodando, estado.modo, alvoTimerMs, duracaoFaseMs])
+  }, [decorrido, estado.rodando, estado.modo, alvoTimerMs, duracaoFaseMs, pausadoMs])
 
   useEffect(() => () => void (document.title = 'Aprovi'), [])
 
@@ -274,6 +289,8 @@ function useMotorCronometro() {
     alvoTimerMs,
     duracaoFaseMs,
     temTempo,
+    pausadoMs,
+    pausasTotalMs,
     /** o alarme do fim do timer/fase está tocando (para até 1 min ou ao mexer no relógio) */
     alarmeTocando,
     pararAlarme,
@@ -284,20 +301,21 @@ function useMotorCronometro() {
       if (estado.modo === 'timer' && decorrido >= alvoTimerMs) return
       const t = Date.now()
       setAgora(t)
-      setEstado((e) => ({ ...e, rodando: true, inicioEm: t }))
+      // a pausa que estava sendo contada termina aqui (vai só para o total de pausas)
+      setEstado((e) => ({ ...e, rodando: true, inicioEm: t, pausasMs: (e.pausasMs ?? 0) + (e.pausadoEm ? Math.max(0, t - e.pausadoEm) : 0), pausadoEm: null }))
     },
     pausar() {
       const t = Date.now()
       setAgora(t)
-      setEstado((e) => ({ ...e, rodando: false, inicioEm: null, acumuladoMs: e.acumuladoMs + (e.inicioEm ? t - e.inicioEm : 0) }))
+      setEstado((e) => ({ ...e, rodando: false, inicioEm: null, acumuladoMs: e.acumuladoMs + (e.inicioEm ? t - e.inicioEm : 0), pausadoEm: e.rodando ? t : e.pausadoEm }))
     },
     zerar() {
       pararAlarme()
-      setEstado((e) => ({ ...e, rodando: false, inicioEm: null, acumuladoMs: 0, fase: 'foco', ciclo: 0, focoTotalMs: 0 }))
+      setEstado((e) => ({ ...e, rodando: false, inicioEm: null, acumuladoMs: 0, fase: 'foco', ciclo: 0, focoTotalMs: 0, pausadoEm: null, pausasMs: 0 }))
     },
     trocarModo(modo: Modo) {
       pararAlarme()
-      setEstado((e) => (e.rodando ? e : { ...e, modo, acumuladoMs: 0, inicioEm: null, fase: 'foco', ciclo: 0, focoTotalMs: 0 }))
+      setEstado((e) => (e.rodando ? e : { ...e, modo, acumuladoMs: 0, inicioEm: null, fase: 'foco', ciclo: 0, focoTotalMs: 0, pausadoEm: null, pausasMs: 0 }))
     },
     definirAlvoTimer(min: number) {
       setEstado((e) => ({ ...e, alvoTimerMin: Math.max(1, Math.min(600, Math.round(min))), acumuladoMs: 0 }))
@@ -358,11 +376,22 @@ export function mostrador(c: Cronometro) {
           ? 'Hora da pausa longa'
           : 'Hora da pausa'
         : c.decorrido > 0
-          ? 'Pausado'
+          ? c.pausadoMs > 0
+            ? `Pausado há ${duracaoPausa(c.pausadoMs)}`
+            : 'Pausado'
           : c.modo === 'pomodoro' && c.ciclo > 0
             ? 'Pronto para o próximo foco'
             : 'Pronto para começar'
   /** salvar só a partir de 1 minuto de estudo */
   const podeSalvar = Math.round(c.estudadoMs / 60_000) >= 1
   return { exibidoMs, progresso: Math.max(0, Math.min(1, progresso)), naPausa, timerAcabou, status, podeSalvar }
+}
+
+/** "0:42", "12:05", "1:02:10" (tempo de pausa) */
+export function duracaoPausa(ms: number): string {
+  const t = Math.floor(ms / 1000)
+  const h = Math.floor(t / 3600)
+  const m = Math.floor((t % 3600) / 60)
+  const ss = String(t % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
 }

@@ -9,7 +9,7 @@ import { SeletorTopico } from '@/components/SeletorTopico'
 import { ChipsMateriais } from '@/components/Materiais'
 import { Botao, Campo, Dialogo, Entrada, Selecao } from '@/components/ui'
 import { useDisciplinas, useEstudos, useMateriais, useTopicos } from '@/hooks/dados'
-import { CONFIG_PADRAO, mostrador, useCronometro, type ConfigPomodoro, type Modo } from '@/hooks/useCronometro'
+import { CONFIG_PADRAO, duracaoPausa, mostrador, useCronometro, type ConfigPomodoro, type Modo } from '@/hooks/useCronometro'
 import type { Material } from '@/types'
 import { materiaisDaFamilia } from '@/lib/materiais'
 import { numeracaoDeTodos } from '@/lib/topicos'
@@ -190,6 +190,11 @@ export function Estudar() {
           <span className="text-[4.25rem] leading-none sm:text-[4.75rem]">{relogio.principal}</span>
           {relogio.segundos && <span className="ml-1 text-2xl text-tinta-suave">:{relogio.segundos}</span>}
         </p>
+        {c.pausasTotalMs >= 1000 && (
+          <p className="mt-2 text-xs text-tinta-suave numeros" title="O tempo pausado não entra no tempo de estudo">
+            Pausas: {duracaoPausa(c.pausasTotalMs)} (não contam)
+          </p>
+        )}
         {c.modo === 'pomodoro' && (
           <div className="mt-3 flex gap-1.5" aria-label={`${c.ciclo % c.config.ciclos} de ${c.config.ciclos} focos até a pausa longa`}>
             {Array.from({ length: c.config.ciclos }).map((_, i) => (
