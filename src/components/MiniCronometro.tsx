@@ -1,3 +1,4 @@
+import { BotaoJanelaFlutuante } from '@/components/JanelaFlutuante'
 import { BellOff, ChevronDown, ClipboardCheck, Pause, Play, Timer } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useMatch, useNavigate } from 'react-router'
@@ -147,6 +148,7 @@ export function MiniCronometro() {
                 {c.rodando ? <Pause className="size-[18px]" fill="currentColor" aria-hidden /> : <Play className="ml-0.5 size-[18px]" fill="currentColor" aria-hidden />}
               </button>
             )}
+            <BotaoJanelaFlutuante className="hidden size-8 shrink-0 place-items-center rounded-full text-sobre-cabecalho/70 hover:bg-sobre-cabecalho/15 hover:text-sobre-cabecalho sm:grid" />
             <button
               type="button"
               onClick={() => recolher(true)}

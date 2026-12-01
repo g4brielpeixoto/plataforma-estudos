@@ -1,5 +1,6 @@
 import { Navigate, Outlet, RouterProvider, createHashRouter } from 'react-router'
 import { CronometroProvider } from './hooks/useCronometro'
+import { JanelaFlutuanteProvider } from './components/JanelaFlutuante'
 import { Layout } from './components/Layout'
 import { Carregando } from './components/ui'
 import { useAuth } from './contexts/AuthContext'
@@ -26,7 +27,9 @@ function AreaLogada() {
   // um cronômetro só para o app inteiro: continua contando fora da tela Estudar
   return (
     <CronometroProvider>
-      <Outlet />
+      <JanelaFlutuanteProvider>
+        <Outlet />
+      </JanelaFlutuanteProvider>
     </CronometroProvider>
   )
 }

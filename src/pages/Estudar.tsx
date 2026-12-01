@@ -1,3 +1,4 @@
+import { BotaoJanelaFlutuante } from '@/components/JanelaFlutuante'
 import { isToday } from 'date-fns'
 import { BellOff, ClipboardCheck, Pause, Play, RotateCcw, Settings, SkipForward } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -257,7 +258,11 @@ export function Estudar() {
         </BotaoRedondo>
       </div>
 
-      <div className="mt-8 flex items-center justify-center gap-2 text-sm text-tinta-suave">
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-2 text-sm text-tinta-suave">
+        <BotaoJanelaFlutuante
+          comTexto
+          className="inline-flex h-9 items-center gap-2 rounded-xl px-3 text-sm font-medium text-tinta-suave transition-colors hover:bg-nevoa/60 hover:text-tinta aria-pressed:bg-nevoa aria-pressed:text-tinta"
+        />
         {c.modo === 'pomodoro' && (
           <>
             <Botao variante="fantasma" tamanho="sm" onClick={c.pularFase} disabled={c.decorrido === 0 && !c.rodando}>
