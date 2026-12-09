@@ -1,6 +1,6 @@
 import { format, isToday, isYesterday } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { Clock, History, Pencil, Plus, Timer, Trash2 } from 'lucide-react'
+import { CalendarDays, Clock, Pencil, Plus, Timer, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { EstudoDialog } from '@/components/EstudoDialog'
@@ -142,7 +142,7 @@ export function Historico() {
           {grupos.length === 0 ? (
             <Painel>
               <Vazio
-                icone={<History className="size-9" />}
+                icone={<CalendarDays className="size-9" />}
                 titulo="Nenhum estudo neste período"
                 texto="Use o cronômetro na aba Estudar ou registre um estudo manualmente."
                 acao={
