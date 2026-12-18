@@ -5,12 +5,12 @@ import { Botao, Confirmar, Entrada } from '@/components/ui'
 import { useExcluirAula, useExcluirParte, useMarcarPartes, useSalvarAula, useSalvarParte } from '@/hooks/dados'
 import { duracaoRelogio, progressoDe, separarDuracao } from '@/lib/teoria'
 import { cn, mensagemErro } from '@/lib/utils'
-import type { TeoriaAula, TeoriaParte } from '@/types'
+import type { TeoriaAula, TeoriaModulo, TeoriaParte } from '@/types'
 import { BarraTeoria } from './BarraTeoria'
 import { NomeDialog } from './NomeDialog'
 
 /** Uma aula do curso: barra própria, check que marca todas as partes, e a lista de partes (2.1, 2.2…) */
-export function AulaTeoria({ aula, partes, aberta, aoAlternar }: { aula: TeoriaAula; partes: TeoriaParte[]; aberta: boolean; aoAlternar: () => void }) {
+export function AulaTeoria({ aula, partes, modulos, aberta, aoAlternar }: { aula: TeoriaAula; partes: TeoriaParte[]; modulos: TeoriaModulo[]; aberta: boolean; aoAlternar: () => void }) {
   const progresso = progressoDe(partes)
   const marcar = useMarcarPartes()
   const salvarAula = useSalvarAula()
@@ -79,7 +79,7 @@ export function AulaTeoria({ aula, partes, aberta, aoAlternar }: { aula: TeoriaA
           <BarraTeoria progresso={progresso} rotulo={`Progresso de ${aula.nome}`} />
         </div>
         <div className="flex shrink-0 items-center">
-          <Botao variante="fantasma" tamanho="icone" aria-label={`Renomear ${aula.nome}`} onClick={() => setRenomeando(true)}>
+          <Botao variante="fantasma" tamanho="icone" aria-label={`Editar ${aula.nome}`} onClick={() => setRenomeando(true)}>
             <Pencil className="size-4" aria-hidden />
           </Botao>
           <Botao variante="fantasma" tamanho="icone" aria-label={`Excluir ${aula.nome}`} onClick={() => setExcluindo(true)}>
@@ -127,13 +127,18 @@ export function AulaTeoria({ aula, partes, aberta, aoAlternar }: { aula: TeoriaA
       <NomeDialog
         aberto={renomeando}
         aoMudar={setRenomeando}
-        titulo="Renomear aula"
+        titulo="Editar aula"
         rotulo="Nome da aula"
         nomeInicial={aula.nome}
+        selecao={
+          modulos.length > 0
+            ? { rotulo: 'Módulo', valor: aula.modulo_id ?? '', vazio: 'Sem módulo', opcoes: modulos.map((m) => ({ valor: m.id, rotulo: m.nome })) }
+            : undefined
+        }
         carregando={salvarAula.isPending}
-        aoSalvar={async (nome) => {
+        aoSalvar={async (nome, _duracao, escolha) => {
           try {
-            await salvarAula.mutateAsync({ id: aula.id, curso_id: aula.curso_id, nome })
+            await salvarAula.mutateAsync({ id: aula.id, curso_id: aula.curso_id, nome, ...(modulos.length > 0 ? { modulo_id: escolha || null } : {}) })
             setRenomeando(false)
           } catch (e) {
             erro(e)

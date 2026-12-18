@@ -136,3 +136,48 @@ export function analisarAulas(texto: string, padrao = 'Aula 1'): AulaPrevia[] {
   }
   return aulas
 }
+
+export interface ModuloPrevio {
+  /** null = aulas sem módulo */
+  nome: string | null
+  aulas: AulaPrevia[]
+}
+
+/**
+ * Importação do curso inteiro. Se alguma linha começa com ## , então # é o módulo e ## é a aula;
+ * senão (formato antigo) # é a aula e não há módulos. As linhas sem # são partes da aula de cima
+ * (partes soltas logo abaixo de um módulo vão para uma aula "Aula 1" dele).
+ */
+export function analisarCurso(texto: string): ModuloPrevio[] {
+  if (!/^\s*##\s*\S/m.test(texto)) {
+    const aulas = analisarAulas(texto)
+    return aulas.length ? [{ nome: null, aulas }] : []
+  }
+  const modulos: ModuloPrevio[] = []
+  let modulo: ModuloPrevio | null = null
+  let blocos: string[] = []
+  const fechar = () => {
+    if (modulo) {
+      // dentro do módulo, o texto vira o formato simples: # aula, linhas = partes
+      modulo.aulas = analisarAulas(blocos.join('\n'))
+      if (modulo.aulas.length) modulos.push(modulo)
+    }
+    blocos = []
+  }
+  for (const bruta of texto.split(/\r?\n/)) {
+    const t = bruta.match(/^\s*(#+)\s*(.*)$/)
+    if (t && t[1].length === 1) {
+      fechar()
+      const nome = t[2].replace(/\s+/g, ' ').trim()
+      modulo = nome ? { nome, aulas: [] } : null
+      continue
+    }
+    if (!modulo) {
+      // linhas antes do primeiro módulo ficam sem módulo
+      modulo = { nome: null, aulas: [] }
+    }
+    blocos.push(t ? `# ${t[2]}` : bruta)
+  }
+  fechar()
+  return modulos
+}

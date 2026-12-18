@@ -167,10 +167,21 @@ export interface TeoriaCurso {
   criado_em: string
 }
 
+export interface TeoriaModulo {
+  id: string
+  user_id: string
+  curso_id: string
+  ordem: number
+  nome: string
+  criado_em: string
+}
+
 export interface TeoriaAula {
   id: string
   user_id: string
   curso_id: string
+  /** null = aula sem módulo */
+  modulo_id: string | null
   ordem: number
   nome: string
   criado_em: string

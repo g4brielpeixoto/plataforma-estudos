@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { caminhoDaFoto } from '@/lib/foto'
 import { buscarTodos, supabase } from '@/lib/supabase'
 import type { PlanoMetas } from '@/lib/ciclos'
-import type { Ciclo, CicloMeta, Convite, DadosProvaFeita, Disciplina, Estudo, Material, Metas, NivelTopico, NovoEstudo, Perfil, Prova, ProvaFeita, TeoriaAula, TeoriaCurso, TeoriaParte, Topico } from '@/types'
-import type { AulaPrevia } from '@/lib/teoria'
+import type { Ciclo, CicloMeta, Convite, DadosProvaFeita, Disciplina, Estudo, Material, Metas, NivelTopico, NovoEstudo, Perfil, Prova, ProvaFeita, TeoriaAula, TeoriaCurso, TeoriaModulo, TeoriaParte, Topico } from '@/types'
+import type { ModuloPrevio } from '@/lib/teoria'
 
 /*
   Acesso aos dados. Toda leitura usa o React Query (cache + recarga automática);
@@ -24,6 +24,7 @@ export const chaves = {
   cicloMetas: ['ciclo', 'metas'] as const,
   ciclo: ['ciclo', 'estado'] as const,
   teoriaCursos: ['teoria', 'cursos'] as const,
+  teoriaModulos: ['teoria', 'modulos'] as const,
   teoriaAulas: ['teoria', 'aulas'] as const,
   teoriaPartes: ['teoria', 'partes'] as const,
 }
@@ -567,6 +568,13 @@ export function useTeoriaCursos() {
   })
 }
 
+export function useTeoriaModulos() {
+  return useQuery({
+    queryKey: chaves.teoriaModulos,
+    queryFn: () => buscarTodos<TeoriaModulo>((de, ate) => supabase.from('teoria_modulos').select('*').order('ordem').order('criado_em').range(de, ate)),
+  })
+}
+
 export function useTeoriaAulas() {
   return useQuery({
     queryKey: chaves.teoriaAulas,
@@ -600,17 +608,45 @@ export function useExcluirCurso() {
       const { error } = await supabase.from('teoria_cursos').delete().eq('id', id)
       if (error) throw error
     },
-    onSuccess: () => invalidar('teoriaCursos', 'teoriaAulas', 'teoriaPartes'),
+    onSuccess: () => invalidar('teoriaCursos', 'teoriaModulos', 'teoriaAulas', 'teoriaPartes'),
+  })
+}
+
+export function useSalvarModulo() {
+  const invalidar = useInvalidar()
+  return useMutation({
+    mutationFn: async (m: { id?: string; curso_id: string; nome: string; ordem?: number }) => {
+      const { error } = m.id
+        ? await supabase.from('teoria_modulos').update({ nome: m.nome.trim() }).eq('id', m.id)
+        : await supabase.from('teoria_modulos').insert({ curso_id: m.curso_id, nome: m.nome.trim(), ordem: m.ordem ?? 0 })
+      if (error) throw error
+    },
+    onSuccess: () => invalidar('teoriaModulos'),
+  })
+}
+
+/** Apaga o módulo e as aulas dele */
+export function useExcluirModulo() {
+  const invalidar = useInvalidar()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('teoria_modulos').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => invalidar('teoriaModulos', 'teoriaAulas', 'teoriaPartes'),
   })
 }
 
 export function useSalvarAula() {
   const invalidar = useInvalidar()
   return useMutation({
-    mutationFn: async (a: { id?: string; curso_id: string; nome: string; ordem?: number }) => {
+    mutationFn: async (a: { id?: string; curso_id: string; nome: string; modulo_id?: string | null; ordem?: number }) => {
       const { error } = a.id
-        ? await supabase.from('teoria_aulas').update({ nome: a.nome.trim() }).eq('id', a.id)
-        : await supabase.from('teoria_aulas').insert({ curso_id: a.curso_id, nome: a.nome.trim(), ordem: a.ordem ?? 0 })
+        ? await supabase
+            .from('teoria_aulas')
+            .update({ nome: a.nome.trim(), ...(a.modulo_id !== undefined ? { modulo_id: a.modulo_id } : {}) })
+            .eq('id', a.id)
+        : await supabase.from('teoria_aulas').insert({ curso_id: a.curso_id, modulo_id: a.modulo_id ?? null, nome: a.nome.trim(), ordem: a.ordem ?? 0 })
       if (error) throw error
     },
     onSuccess: () => invalidar('teoriaAulas'),
@@ -680,26 +716,41 @@ export function useMarcarPartes() {
   })
 }
 
-/** Importação em lote: cria as aulas (no fim do curso) e as partes de cada uma */
+/** Importação em lote: cria os módulos e as aulas (no fim do curso) e as partes de cada aula */
 export function useImportarAulas() {
   const invalidar = useInvalidar()
   return useMutation({
-    mutationFn: async ({ curso_id, aulas, ordemInicial }: { curso_id: string; aulas: AulaPrevia[]; ordemInicial: number }) => {
-      if (aulas.length === 0) return
-      const { data, error } = await supabase
+    mutationFn: async ({ curso_id, modulos, ordemAula, ordemModulo }: { curso_id: string; modulos: ModuloPrevio[]; ordemAula: number; ordemModulo: number }) => {
+      const comNome = modulos.filter((m) => m.nome !== null)
+      const idDoModulo = new Map<number, string>()
+      if (comNome.length) {
+        const { data, error } = await supabase
+          .from('teoria_modulos')
+          .insert(comNome.map((m, i) => ({ curso_id, nome: m.nome as string, ordem: ordemModulo + i })))
+          .select('id, ordem')
+        if (error) throw error
+        for (const r of data ?? []) idDoModulo.set(r.ordem as number, r.id as string)
+      }
+      // aulas em ordem corrida no curso; guarda de qual módulo e quais partes
+      const planas: { modulo: string | null; nome: string; partes: ModuloPrevio['aulas'][number]['partes'] }[] = []
+      let iMod = 0
+      for (const m of modulos) {
+        const moduloId = m.nome !== null ? (idDoModulo.get(ordemModulo + iMod++) ?? null) : null
+        for (const a of m.aulas) planas.push({ modulo: moduloId, nome: a.nome, partes: a.partes })
+      }
+      if (planas.length === 0) return
+      const { data: aulas, error: e1 } = await supabase
         .from('teoria_aulas')
-        .insert(aulas.map((a, i) => ({ curso_id, nome: a.nome, ordem: ordemInicial + i })))
+        .insert(planas.map((a, i) => ({ curso_id, modulo_id: a.modulo, nome: a.nome, ordem: ordemAula + i })))
         .select('id, ordem')
-      if (error) throw error
-      const porOrdem = new Map((data ?? []).map((a) => [a.ordem as number, a.id as string]))
-      const partes = aulas.flatMap((a, i) =>
-        a.partes.map((p, j) => ({ aula_id: porOrdem.get(ordemInicial + i)!, nome: p.nome, duracao_segundos: p.duracao_segundos, ordem: j })),
-      )
+      if (e1) throw e1
+      const idDaAula = new Map((aulas ?? []).map((a) => [a.ordem as number, a.id as string]))
+      const partes = planas.flatMap((a, i) => a.partes.map((p, j) => ({ aula_id: idDaAula.get(ordemAula + i)!, nome: p.nome, duracao_segundos: p.duracao_segundos, ordem: j })))
       for (let k = 0; k < partes.length; k += 200) {
         const { error: e2 } = await supabase.from('teoria_partes').insert(partes.slice(k, k + 200))
         if (e2) throw e2
       }
     },
-    onSuccess: () => invalidar('teoriaAulas', 'teoriaPartes'),
+    onSuccess: () => invalidar('teoriaModulos', 'teoriaAulas', 'teoriaPartes'),
   })
 }

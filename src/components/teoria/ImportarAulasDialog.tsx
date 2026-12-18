@@ -2,38 +2,46 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { AreaTexto, Botao, Dialogo } from '@/components/ui'
 import { useImportarAulas } from '@/hooks/dados'
-import { analisarAulas } from '@/lib/teoria'
+import { analisarCurso } from '@/lib/teoria'
 import { mensagemErro } from '@/lib/utils'
 
-const EXEMPLO = `# Aula 1 - Princípios
+const EXEMPLO = `# Módulo 1
+## Aula 1 - Princípios
 1.1 Introdução | 25:30
 1.2 Princípios do Direito do Trabalho | 40:10
-# Aula 2 - Contrato de trabalho
+## Aula 2 - Contrato de trabalho
 2.1 Conceito e requisitos | 32:00
 2.2 Sujeitos do contrato
-2.3 Alteração do contrato (18:45)`
+# Módulo 2
+## Aula 1 - Jornada
+1.1 Duração do trabalho (18:45)`
 
-/** Cola a lista do curso: linha com # é uma aula; as de baixo são as partes (duração opcional no fim) */
+/** Cola a lista do curso: # módulo, ## aula e as linhas de baixo são as partes (sem módulos, # já é a aula) */
 export function ImportarAulasDialog({
   aberto,
   aoMudar,
   cursoId,
-  ordemInicial,
+  ordemAula,
+  ordemModulo,
 }: {
   aberto: boolean
   aoMudar: (aberto: boolean) => void
   cursoId: string
-  ordemInicial: number
+  ordemAula: number
+  ordemModulo: number
 }) {
   const [texto, setTexto] = useState('')
   const importar = useImportarAulas()
-  const aulas = useMemo(() => analisarAulas(texto), [texto])
-  const totalPartes = aulas.reduce((s, a) => s + a.partes.length, 0)
+  const modulos = useMemo(() => analisarCurso(texto), [texto])
+  const nModulos = modulos.filter((m) => m.nome !== null).length
+  const nAulas = modulos.reduce((s, m) => s + m.aulas.length, 0)
+  const totalPartes = modulos.reduce((s, m) => s + m.aulas.reduce((t, a) => t + a.partes.length, 0), 0)
+  const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
   const enviar = async () => {
     try {
-      await importar.mutateAsync({ curso_id: cursoId, aulas, ordemInicial })
-      toast.success(`${aulas.length} ${aulas.length === 1 ? 'aula' : 'aulas'} e ${totalPartes} ${totalPartes === 1 ? 'parte' : 'partes'} adicionadas.`)
+      await importar.mutateAsync({ curso_id: cursoId, modulos, ordemAula, ordemModulo })
+      toast.success(`${nModulos ? `${plural(nModulos, 'módulo', 'módulos')}, ` : ''}${plural(nAulas, 'aula', 'aulas')} e ${plural(totalPartes, 'parte', 'partes')} adicionadas.`)
       setTexto('')
       aoMudar(false)
     } catch (e) {
@@ -46,7 +54,7 @@ export function ImportarAulasDialog({
       aberto={aberto}
       aoMudar={aoMudar}
       titulo="Importar aulas"
-      descricao="Linha com # é uma aula; as linhas de baixo são as partes dela. A duração no fim é opcional (25:30, 1:02:30 ou 25min)."
+      descricao="# é o módulo, ## é a aula e as linhas de baixo são as partes. Sem módulos, # já é a aula. A duração no fim é opcional (25:30, 1:02:30 ou 25min)."
       largura="max-w-2xl"
     >
       <AreaTexto
@@ -58,13 +66,22 @@ export function ImportarAulasDialog({
         className="font-mono text-sm"
       />
       <p className="mt-3 text-sm text-tinta-suave" aria-live="polite">
-        {aulas.length === 0 ? 'Cole a lista para ver a prévia.' : `${aulas.length} ${aulas.length === 1 ? 'aula' : 'aulas'} · ${totalPartes} ${totalPartes === 1 ? 'parte' : 'partes'}`}
+        {nAulas === 0
+          ? 'Cole a lista para ver a prévia.'
+          : `${nModulos ? `${plural(nModulos, 'módulo', 'módulos')} · ` : ''}${plural(nAulas, 'aula', 'aulas')} · ${plural(totalPartes, 'parte', 'partes')}`}
       </p>
-      {aulas.length > 0 && (
-        <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-sm text-tinta-suave">
-          {aulas.map((a, i) => (
+      {nAulas > 0 && (
+        <ul className="mt-2 max-h-44 space-y-1.5 overflow-y-auto text-sm text-tinta-suave">
+          {modulos.map((m, i) => (
             <li key={i}>
-              <span className="font-medium text-tinta">{a.nome}</span> — {a.partes.length} {a.partes.length === 1 ? 'parte' : 'partes'}
+              <span className="font-medium text-tinta">{m.nome ?? 'Sem módulo'}</span> — {plural(m.aulas.length, 'aula', 'aulas')}
+              <ul className="mt-0.5 ml-4 space-y-0.5">
+                {m.aulas.map((a, j) => (
+                  <li key={j}>
+                    {a.nome} · {plural(a.partes.length, 'parte', 'partes')}
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>
@@ -73,7 +90,7 @@ export function ImportarAulasDialog({
         <Botao variante="secundario" onClick={() => aoMudar(false)}>
           Cancelar
         </Botao>
-        <Botao onClick={enviar} disabled={aulas.length === 0} carregando={importar.isPending}>
+        <Botao onClick={enviar} disabled={nAulas === 0} carregando={importar.isPending}>
           Importar
         </Botao>
       </div>
