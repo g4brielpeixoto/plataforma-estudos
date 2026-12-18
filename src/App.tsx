@@ -9,6 +9,8 @@ import { Disciplina } from './pages/Disciplina'
 import { Edital } from './pages/Edital'
 import { Estudar } from './pages/Estudar'
 import { Historico } from './pages/Historico'
+import { Teoria } from './pages/Teoria'
+import { TeoriaCurso } from './pages/TeoriaCurso'
 import { Inicio } from './pages/Inicio'
 import { Perfil } from './pages/Perfil'
 import { Ciclos } from './pages/Ciclos'
@@ -65,6 +67,8 @@ const router = createHashRouter([
           { path: '/edital', element: <Edital /> },
           { path: '/edital/:id', element: <Disciplina /> },
           { path: '/ciclos', element: <Ciclos /> },
+          { path: '/teoria', element: <Teoria /> },
+          { path: '/teoria/:id', element: <TeoriaCurso /> },
           // o planner saiu (pedido da usuária): o endereço antigo leva aos ciclos
           { path: '/planner', element: <Navigate to="/ciclos" replace /> },
           // os flashcards saíram (pedido da usuária: agora só no Anki); os endereços antigos levam ao Início

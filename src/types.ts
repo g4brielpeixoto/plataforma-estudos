@@ -156,3 +156,34 @@ export interface Ciclo {
   meta_id: string | null
   atualizado_em: string
 }
+
+/** Teoria: curso de videoaulas → aulas → partes (2.1, 2.2…) */
+export interface TeoriaCurso {
+  id: string
+  user_id: string
+  nome: string
+  disciplina_id: string | null
+  ordem: number
+  criado_em: string
+}
+
+export interface TeoriaAula {
+  id: string
+  user_id: string
+  curso_id: string
+  ordem: number
+  nome: string
+  criado_em: string
+}
+
+export interface TeoriaParte {
+  id: string
+  user_id: string
+  aula_id: string
+  ordem: number
+  nome: string
+  duracao_segundos: number | null
+  assistida: boolean
+  assistida_em: string | null
+  criado_em: string
+}
