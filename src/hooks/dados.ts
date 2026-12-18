@@ -720,7 +720,7 @@ export function useMarcarPartes() {
 export function useImportarAulas() {
   const invalidar = useInvalidar()
   return useMutation({
-    mutationFn: async ({ curso_id, modulos, ordemAula, ordemModulo }: { curso_id: string; modulos: ModuloPrevio[]; ordemAula: number; ordemModulo: number }) => {
+    mutationFn: async ({ curso_id, modulos, ordemAula, ordemModulo, moduloId }: { curso_id: string; modulos: ModuloPrevio[]; ordemAula: number; ordemModulo: number; moduloId?: string }) => {
       const comNome = modulos.filter((m) => m.nome !== null)
       const idDoModulo = new Map<number, string>()
       if (comNome.length) {
@@ -735,8 +735,8 @@ export function useImportarAulas() {
       const planas: { modulo: string | null; nome: string; partes: ModuloPrevio['aulas'][number]['partes'] }[] = []
       let iMod = 0
       for (const m of modulos) {
-        const moduloId = m.nome !== null ? (idDoModulo.get(ordemModulo + iMod++) ?? null) : null
-        for (const a of m.aulas) planas.push({ modulo: moduloId, nome: a.nome, partes: a.partes })
+        const destino = moduloId ?? (m.nome !== null ? (idDoModulo.get(ordemModulo + iMod++) ?? null) : null)
+        for (const a of m.aulas) planas.push({ modulo: destino, nome: a.nome, partes: a.partes })
       }
       if (planas.length === 0) return
       const { data: aulas, error: e1 } = await supabase

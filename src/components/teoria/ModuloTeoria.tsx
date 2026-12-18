@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Botao, Confirmar, Entrada } from '@/components/ui'
@@ -8,6 +8,7 @@ import { mensagemErro } from '@/lib/utils'
 import type { TeoriaAula, TeoriaModulo, TeoriaParte } from '@/types'
 import { AulaTeoria } from './AulaTeoria'
 import { BarraTeoria } from './BarraTeoria'
+import { ImportarAulasDialog } from './ImportarAulasDialog'
 import { NomeDialog } from './NomeDialog'
 
 /** Um módulo do curso: barra própria (todas as partes das aulas dele) e as aulas dentro */
@@ -38,6 +39,7 @@ export function ModuloTeoria({
   const salvarAula = useSalvarAula()
   const [editando, setEditando] = useState(false)
   const [excluindo, setExcluindo] = useState(false)
+  const [importando, setImportando] = useState(false)
   const [nova, setNova] = useState('')
   const erro = (e: unknown) => toast.error(mensagemErro(e))
 
@@ -100,10 +102,14 @@ export function ModuloTeoria({
             <Botao type="submit" variante="secundario" tamanho="sm" className="h-9" disabled={!nova.trim()} carregando={salvarAula.isPending}>
               <Plus className="size-4" aria-hidden /> Adicionar aula
             </Botao>
+            <Botao type="button" variante="secundario" tamanho="sm" className="h-9" onClick={() => setImportando(true)}>
+              <ListPlus className="size-4" aria-hidden /> Importar aulas
+            </Botao>
           </form>
         </div>
       )}
 
+      <ImportarAulasDialog aberto={importando} aoMudar={setImportando} cursoId={modulo.curso_id} ordemAula={proximaOrdemAula} ordemModulo={0} modulo={{ id: modulo.id, nome: modulo.nome }} />
       <NomeDialog
         aberto={editando}
         aoMudar={setEditando}

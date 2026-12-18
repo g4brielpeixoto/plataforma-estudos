@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { AreaTexto, Botao, Dialogo } from '@/components/ui'
 import { useImportarAulas } from '@/hooks/dados'
-import { analisarCurso } from '@/lib/teoria'
+import { analisarAulas, analisarCurso } from '@/lib/teoria'
 import { mensagemErro } from '@/lib/utils'
 
 const EXEMPLO = `# Módulo 1
@@ -16,6 +16,13 @@ const EXEMPLO = `# Módulo 1
 ## Aula 1 - Jornada
 1.1 Duração do trabalho (18:45)`
 
+const EXEMPLO_MODULO = `# Aula 1 - Princípios
+1.1 Introdução | 25:30
+1.2 Princípios do Direito do Trabalho | 40:10
+# Aula 2 - Contrato de trabalho
+2.1 Conceito e requisitos | 32:00
+2.2 Sujeitos do contrato`
+
 /** Cola a lista do curso: # módulo, ## aula e as linhas de baixo são as partes (sem módulos, # já é a aula) */
 export function ImportarAulasDialog({
   aberto,
@@ -23,16 +30,23 @@ export function ImportarAulasDialog({
   cursoId,
   ordemAula,
   ordemModulo,
+  modulo,
 }: {
   aberto: boolean
   aoMudar: (aberto: boolean) => void
   cursoId: string
   ordemAula: number
   ordemModulo: number
+  /** importar só as aulas dentro deste módulo (# ou ## = aula) */
+  modulo?: { id: string; nome: string }
 }) {
   const [texto, setTexto] = useState('')
   const importar = useImportarAulas()
-  const modulos = useMemo(() => analisarCurso(texto), [texto])
+  const modulos = useMemo(() => {
+    if (!modulo) return analisarCurso(texto)
+    const aulas = analisarAulas(texto)
+    return aulas.length ? [{ nome: null, aulas }] : []
+  }, [texto, modulo])
   const nModulos = modulos.filter((m) => m.nome !== null).length
   const nAulas = modulos.reduce((s, m) => s + m.aulas.length, 0)
   const totalPartes = modulos.reduce((s, m) => s + m.aulas.reduce((t, a) => t + a.partes.length, 0), 0)
@@ -40,7 +54,7 @@ export function ImportarAulasDialog({
 
   const enviar = async () => {
     try {
-      await importar.mutateAsync({ curso_id: cursoId, modulos, ordemAula, ordemModulo })
+      await importar.mutateAsync({ curso_id: cursoId, modulos, ordemAula, ordemModulo, moduloId: modulo?.id })
       toast.success(`${nModulos ? `${plural(nModulos, 'módulo', 'módulos')}, ` : ''}${plural(nAulas, 'aula', 'aulas')} e ${plural(totalPartes, 'parte', 'partes')} adicionadas.`)
       setTexto('')
       aoMudar(false)
@@ -53,15 +67,15 @@ export function ImportarAulasDialog({
     <Dialogo
       aberto={aberto}
       aoMudar={aoMudar}
-      titulo="Importar aulas"
-      descricao="# é o módulo, ## é a aula e as linhas de baixo são as partes. Sem módulos, # já é a aula. A duração no fim é opcional (25:30, 1:02:30 ou 25min)."
+      titulo={modulo ? `Importar aulas em ${modulo.nome}` : 'Importar aulas'}
+      descricao={modulo ? 'Linha com # é uma aula; as linhas de baixo são as partes. A duração no fim é opcional (25:30, 1:02:30 ou 25min).' : "# é o módulo, ## é a aula e as linhas de baixo são as partes. Sem módulos, # já é a aula. A duração no fim é opcional (25:30, 1:02:30 ou 25min)."}
       largura="max-w-2xl"
     >
       <AreaTexto
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
         rows={10}
-        placeholder={EXEMPLO}
+        placeholder={modulo ? EXEMPLO_MODULO : EXEMPLO}
         aria-label="Lista de aulas e partes"
         className="font-mono text-sm"
       />
